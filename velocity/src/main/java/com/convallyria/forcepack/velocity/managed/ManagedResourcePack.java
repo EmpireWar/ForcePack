@@ -3,12 +3,14 @@ package com.convallyria.forcepack.velocity.managed;
 import com.convallyria.forcepack.api.managed.PreparedPack;
 import com.convallyria.forcepack.api.resourcepack.ResourcePack;
 import com.convallyria.forcepack.velocity.ForcePackVelocity;
+import com.convallyria.forcepack.velocity.resourcepack.ImmediatelySendable;
 import com.velocitypowered.api.proxy.Player;
 import com.velocitypowered.api.proxy.player.ResourcePackInfo;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -18,7 +20,7 @@ import java.util.function.Consumer;
  * the request rather than from the profile's configuration. That is what lets a test offer be
  * recoverable while the configured production default stays required.</p>
  */
-public final class ManagedResourcePack extends ResourcePack {
+public final class ManagedResourcePack extends ResourcePack implements ImmediatelySendable {
 
     private final ForcePackVelocity plugin;
     private final PreparedPack prepared;
@@ -61,17 +63,27 @@ public final class ManagedResourcePack extends ResourcePack {
     public void setResourcePack(UUID player) {
         final int delay = plugin.getConfig().getInt("delay-pack-sending-by");
         if (delay > 0) {
-            plugin.getScheduler().executeDelayed(() -> guard.accept(() -> send(player)), delay);
+            plugin.getScheduler().executeDelayed(() -> sendNow(player), delay);
         } else {
-            guard.accept(() -> send(player));
+            sendNow(player);
         }
     }
 
-    private void send(UUID uuid) {
+    /**
+     * Sends this offer now, ignoring {@code delay-pack-sending-by}, if the guard still allows it.
+     */
+    @Override
+    public boolean sendNow(UUID player) {
+        final AtomicBoolean sent = new AtomicBoolean();
+        guard.accept(() -> sent.set(send(player)));
+        return sent.get();
+    }
+
+    private boolean send(UUID uuid) {
         final Player player = plugin.getServer().getPlayer(uuid).orElse(null);
         if (player == null) {
             plugin.log("Not sending managed pack %s: %s is no longer connected.", offerId, uuid);
-            return;
+            return false;
         }
 
         ResourcePackInfo.Builder builder = plugin.getServer()
@@ -85,6 +97,7 @@ public final class ManagedResourcePack extends ResourcePack {
 
         player.sendResourcePackOffer(builder.build());
         plugin.log("Sent managed pack %s (%s) to %s", prepared.logicalKey(), offerId, player.getUsername());
+        return true;
     }
 
     @Override

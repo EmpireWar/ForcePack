@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public final class VelocityResourcePack extends ResourcePack {
+public final class VelocityResourcePack extends ResourcePack implements ImmediatelySendable {
 
     private final ForcePackVelocity velocityPlugin;
     private final String server;
@@ -49,6 +49,7 @@ public final class VelocityResourcePack extends ResourcePack {
      *
      * @return whether the pack was sent; false if the player is offline or the global pack excludes their server
      */
+    @Override
     public boolean sendNow(UUID uuid) {
         final Player player = velocityPlugin.getServer().getPlayer(uuid).orElse(null);
         if (player == null) return false;

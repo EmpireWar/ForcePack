@@ -77,8 +77,8 @@ class VelocityManagedServiceTest {
         siege = connect("siege");
         service = new VelocityManagedService(plugin, clock::get);
         service.reloadProfiles();
-        doAnswer(call -> { offered.add(call.getArgument(1)); return null; })
-                .when(handler).runSetPackTask(eq(player), any(ManagedResourcePack.class), anyInt());
+        doAnswer(call -> { offered.addAll(call.<List<ManagedResourcePack>>getArgument(1)); return null; })
+                .when(handler).runSetPackTask(eq(player), anyList(), anyInt());
         final PlatformScheduler<?> scheduler = mock(PlatformScheduler.class);
         doReturn(scheduler).when(plugin).getScheduler();
         when(config.getInt("delay-pack-sending-by")).thenReturn(5);

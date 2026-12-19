@@ -9,7 +9,7 @@ import com.convallyria.forcepack.velocity.ForcePackVelocity;
 import com.convallyria.forcepack.velocity.config.VelocityConfig;
 import com.convallyria.forcepack.velocity.managed.VelocityManagedService;
 import com.convallyria.forcepack.velocity.player.ForcePackVelocityPlayer;
-import com.convallyria.forcepack.velocity.resourcepack.VelocityResourcePack;
+import com.convallyria.forcepack.velocity.resourcepack.ImmediatelySendable;
 import com.velocitypowered.api.event.EventTask;
 import com.velocitypowered.api.event.connection.DisconnectEvent;
 import com.velocitypowered.api.network.ProtocolVersion;
@@ -385,30 +385,20 @@ public final class PackHandler {
     }
 
     /**
-     * Sends a single pack through the tracked path. Several packs for one player must go through
-     * {@link #runSetPackTask(Player, List, int)} together instead, or their order on the client is a race.
-     *
-     * @param player the player
-     * @param resourcePack the pack to send
-     * @param protocol the player's protocol version
-     */
-    public void runSetPackTask(Player player, ResourcePack resourcePack, int protocol) {
-        runSetPackTask(player, List.of(resourcePack), protocol);
-    }
-
-    /**
      * Sends packs through the single tracked path: waiting state first, then one delayed send, which a server switch
-     * can cancel, that sends all {@code resourcePacks} to the player in list order.
+     * can cancel, that sends all {@code packsToSend} to the player in list order.
      * <p>
      * The client stacks server packs in the order it receives them (the last one received ends up on top).
      * Velocity's scheduler runs each task on its own thread from a pool, so scheduling one task per pack
-     * makes the send order, and therefore the pack order on the client, a race between threads.
+     * makes the send order, and therefore the pack order on the client, a race between threads. All of a
+     * player's packs must therefore go through one call.
      *
      * @param player the player
-     * @param resourcePacks the packs to send, bottom of the client's stack first
+     * @param packsToSend the packs to send, bottom of the client's stack first
      * @param protocol the player's protocol version
      */
-    public void runSetPackTask(Player player, List<ResourcePack> resourcePacks, int protocol) {
+    public void runSetPackTask(Player player, List<? extends ResourcePack> packsToSend, int protocol) {
+        final List<ResourcePack> resourcePacks = List.copyOf(packsToSend);
         // There is a bug in velocity when connecting to another server, where the prompt screen
         // will be forcefully closed by the server if we don't delay it for a second.
         // delay-pack-sending-by is applied here, once for the whole batch, rather than per pack in
@@ -447,11 +437,12 @@ public final class PackHandler {
             for (ResourcePack resourcePack : resourcePacks) {
                 plugin.log("Applying resource pack " + resourcePack.getUUID().toString() + " to " + player.getUsername() + ".");
                 try {
-                    if (resourcePack instanceof VelocityResourcePack) {
-                        if (((VelocityResourcePack) resourcePack).sendNow(player.getUniqueId())) {
+                    if (resourcePack instanceof ImmediatelySendable) {
+                        if (((ImmediatelySendable) resourcePack).sendNow(player.getUniqueId())) {
                             recordSent(player, resourcePack.getUUID());
                         }
                     } else {
+                        // Not expected on Velocity; would apply delay-pack-sending-by per pack again
                         resourcePack.setResourcePack(player.getUniqueId());
                     }
                 } catch (IllegalStateException e) {

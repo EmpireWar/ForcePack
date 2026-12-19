@@ -415,10 +415,9 @@ public final class VelocityManagedService implements ManagedResourcePackService 
             }
         }
 
-        for (ManagedResourcePack pack : toSend) {
-            plugin.getPackHandler().runSetPackTask(player, pack, protocol);
-            tracker.markSent(id, pack.getUUID());
-        }
+        // One batch, so the packs reach the client in selection order (it stacks them in the order it receives them)
+        if (!toSend.isEmpty()) plugin.getPackHandler().runSetPackTask(player, toSend, protocol);
+        for (ManagedResourcePack pack : toSend) tracker.markSent(id, pack.getUUID());
         for (UUID old : superseded) plugin.getPackHandler().processWaitingResourcePack(player, old);
 
         for (UUID reusedId : reused) {
