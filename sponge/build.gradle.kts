@@ -64,6 +64,9 @@ configurations {
 val adventureApiNbt by configurations.creating
 
 dependencies {
+    testImplementation("org.mockito:mockito-core:5.20.0")
+    testImplementation("org.spongepowered:spongeapi:22.0.0-SNAPSHOT")
+    testImplementation("io.netty:netty-all:4.1.105.Final")
     implementation(project(":api"))
     implementation(project(":webserver", "shadow"))
     implementation("com.github.retrooper:packetevents-sponge:2.15.2-SNAPSHOT")
